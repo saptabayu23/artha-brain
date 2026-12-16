@@ -35,6 +35,7 @@ db/init/      SQL run on first database start (Phase 2)
 artha_brain/  application package (Phase 2 onward)
 ui/           Streamlit app (Phase 6)
 scripts/      check_server.sh, check_gcp.py, reindex.py
+scripts/gcp/  create_vm.sh, vm_bootstrap.sh
 eval/         questions.yaml, run_eval.py
 docs/         synthetic-documents-spec.md
 ```
@@ -79,6 +80,49 @@ Expected output (abridged):
 ```
 
 Files marked `!!` in the Drive listing break the folder convention in `docs/synthetic-documents-spec.md`.
+
+## Pilot VM on GCP
+
+The internal server has only ~2 GB RAM free, so the pilot runs on a Compute Engine VM.
+`scripts/gcp/create_vm.sh` creates everything (re-runnable):
+
+| Resource | Value |
+| --- | --- |
+| VM | `artha-brain-vm`, e2-standard-2 (2 vCPU, 8 GB), Ubuntu 24.04, 50 GB pd-balanced, `asia-southeast2-a` |
+| Network | `artha-net` / `artha-subnet`, no external IP, Cloud NAT for outbound |
+| Access | IAP only: firewall `artha-allow-iap` opens 22 and 8501 to `35.235.240.0/20` |
+| Identity | runs as `artha-brain-app`; scopes `cloud-platform`, `drive.readonly`, `spreadsheets.readonly` |
+| Schedule | `artha-office-hours`: start 08:00, stop 19:00, Mon-Fri, Asia/Jakarta |
+
+```bash
+# 1. From Cloud Shell (or any machine with gcloud), in a clone of this repo:
+bash scripts/gcp/create_vm.sh
+
+# 2. Bootstrap the VM (Docker, Compose, 2 GB swap):
+gcloud compute scp scripts/gcp/vm_bootstrap.sh artha-brain-vm:~ --zone=asia-southeast2-a --tunnel-through-iap
+gcloud compute ssh artha-brain-vm --zone=asia-southeast2-a --tunnel-through-iap
+sudo bash ~/vm_bootstrap.sh     # then log out and back in
+
+# 3. On the VM: read-only deploy key for this private repo
+ssh-keygen -t ed25519 -f ~/.ssh/artha_deploy -N "" -C artha-brain-vm
+cat ~/.ssh/artha_deploy.pub     # add at GitHub > repo Settings > Deploy keys (leave "Allow write" off)
+printf 'Host github.com\n  IdentityFile ~/.ssh/artha_deploy\n' >> ~/.ssh/config
+cd /opt/artha-brain && git clone git@github.com:saptabayu23/artha-brain.git .
+
+# 4. Checks on the VM (GOOGLE_APPLICATION_CREDENTIALS stays empty in .env)
+bash scripts/check_server.sh
+python3 -m venv .venv && . .venv/bin/activate && pip install -r scripts/requirements-check.txt
+python scripts/check_gcp.py --probe-locations global,asia-southeast1,asia-southeast2
+```
+
+Open Streamlit later (Phase 6) from your laptop through IAP, nothing is exposed to the internet:
+
+```bash
+gcloud compute start-iap-tunnel artha-brain-vm 8501 --local-host-port=localhost:8501 --zone=asia-southeast2-a
+# then browse http://localhost:8501
+```
+
+Users who connect need the IAP-secured Tunnel User role (`roles/iap.tunnelResourceAccessor`) on the project.
 
 ## Security rules
 

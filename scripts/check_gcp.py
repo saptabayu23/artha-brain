@@ -56,6 +56,8 @@ def load_credentials():
         creds = service_account.Credentials.from_service_account_file(str(path), scopes=SCOPES)
         print(f"  Using service account: {creds.service_account_email}")
         return creds
+    # An empty GOOGLE_APPLICATION_CREDENTIALS (as on the GCP VM) must not reach google.auth.
+    os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
     creds, _ = google.auth.default(scopes=SCOPES)
     print(f"  Using Application Default Credentials ({type(creds).__name__})")
     return creds
