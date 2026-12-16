@@ -94,9 +94,30 @@ The internal server has only ~2 GB RAM free, so the pilot runs on a Compute Engi
 | Identity | runs as `artha-brain-app`; scopes `cloud-platform`, `drive.readonly`, `spreadsheets.readonly` |
 | Schedule | `artha-office-hours`: start 08:00, stop 19:00, Mon-Fri, Asia/Jakarta |
 
+### Create the GCP project (once, manually)
+
+Use a dedicated project so nothing mixes with other work. These commands work in Windows cmd or Cloud Shell:
+
 ```bash
-# 1. From Cloud Shell (or any machine with gcloud), in a clone of this repo:
-bash scripts/gcp/create_vm.sh
+gcloud projects create artha-centralized-brain-poc --name="Artha Centralized Brain PoC"
+gcloud billing accounts list
+gcloud billing projects link artha-centralized-brain-poc --billing-account=<BILLING_ACCOUNT_ID>
+gcloud services enable aiplatform.googleapis.com drive.googleapis.com sheets.googleapis.com --project=artha-centralized-brain-poc
+```
+
+Project IDs are global. If the ID is taken, pick another and pass it as `PROJECT_ID=<id>` to the script.
+Optional: a separate gcloud configuration keeps your laptop's default project untouched:
+`gcloud config configurations create artha` then `gcloud config set project artha-centralized-brain-poc`
+(switch back with `gcloud config configurations activate default`).
+
+### Create the VM
+
+`create_vm.sh` is a bash script: run it in [Cloud Shell](https://shell.cloud.google.com) (upload the file via the
+Cloud Shell menu), not in Windows cmd. It only touches `PROJECT_ID` and asks for confirmation first.
+
+```bash
+# 1. In Cloud Shell:
+bash create_vm.sh
 
 # 2. Bootstrap the VM (Docker, Compose, 2 GB swap):
 gcloud compute scp scripts/gcp/vm_bootstrap.sh artha-brain-vm:~ --zone=asia-southeast2-a --tunnel-through-iap

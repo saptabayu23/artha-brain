@@ -11,8 +11,13 @@
 #     (no JSON key needed on the VM)
 #   - Instance schedule: start 08:00, stop 19:00, Monday to Friday, Asia/Jakarta
 #
-# Run from Cloud Shell or any machine with gcloud, as a project Owner/Editor:
-#   bash scripts/gcp/create_vm.sh
+# Prerequisite: the GCP project already exists and has billing linked (see README).
+# This script never creates projects and never changes your gcloud default project:
+# every command runs against PROJECT_ID only.
+#
+# Run from Cloud Shell (bash) as a project Owner/Editor:
+#   bash create_vm.sh
+#   PROJECT_ID=my-other-id bash create_vm.sh   # if the default ID was taken
 #
 # Override any value with an environment variable, e.g. ZONE=asia-southeast2-b bash ...
 
@@ -43,8 +48,21 @@ SCOPES="https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.co
 step() { printf '\n== %s\n' "$*"; }
 exists() { "$@" >/dev/null 2>&1; }
 
-gcloud config set project "$PROJECT_ID" >/dev/null
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+# Scope every gcloud call in this script to PROJECT_ID without touching the active
+# configuration (so other projects, e.g. demo projects, stay as they are).
+export CLOUDSDK_CORE_PROJECT="$PROJECT_ID"
+
+if ! PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)' 2>/dev/null); then
+  echo "Project '$PROJECT_ID' not found or not accessible. Create it first (README: 'Create the GCP project')."
+  exit 1
+fi
+if [ "$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null)" != "True" ]; then
+  echo "Billing is not enabled on '$PROJECT_ID'. Link a billing account first."
+  exit 1
+fi
+echo "Target project: $PROJECT_ID ($PROJECT_NUMBER)"
+read -r -p "Continue creating resources in this project? [y/N] " answer
+[ "$answer" = "y" ] || [ "$answer" = "Y" ] || { echo "Aborted."; exit 1; }
 
 step "Enabling APIs (compute, iap)"
 gcloud services enable compute.googleapis.com iap.googleapis.com
