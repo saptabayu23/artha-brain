@@ -1,0 +1,53 @@
+# Non-secret application settings. Secrets and IDs live in .env.
+
+llm:
+  default_model: gemini-3.5-flash-lite
+  comparison_models:        # evaluated side by side in Phase 7
+    - gemini-3.8-flash
+  temperature: 0.1
+  max_output_tokens: 1024
+
+embedding:
+  model: intfloat/multilingual-e5-small
+  dimensions: 384
+  max_tokens: 512           # the model silently truncates beyond this
+  query_prefix: "query: "
+  passage_prefix: "passage: "
+
+chunking:
+  target_tokens: 350
+  overlap_tokens: 50
+
+retrieval:
+  top_k: 6
+  min_similarity: 0.75      # tuned in Phase 4 against eval/questions.yaml
+
+ingestion:
+  supported_mime_types:
+    - application/pdf
+    - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    - application/vnd.google-apps.document
+    - text/plain
+  # Folder convention: <PROJECT_ID>-<slug>/<access_level>/<file>
+  access_levels: [internal, restricted]
+  default_access_level: internal
+
+registry:
+  expected_columns:
+    - project_id
+    - project_name
+    - customer_name
+    - project_type
+    - project_status
+    - project_manager
+    - delivery_lead
+    - assigned_engineers
+    - technologies
+    - start_date
+    - target_completion_date
+    - progress_percentage
+    - health_status
+    - current_milestone
+    - outstanding_issues
+    - last_updated
+    - documentation_url

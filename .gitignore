@@ -1,0 +1,23 @@
+# Secrets and local config: never commit
+.env
+secrets/*
+!secrets/.gitkeep
+config/users.yaml
+
+# Local data and model cache
+data/
+models/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

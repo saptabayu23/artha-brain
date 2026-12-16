@@ -1,0 +1,27 @@
+# Copy to config/users.yaml (gitignored). Passwords are bcrypt hashes, never plain text.
+# Generate a hash (from Phase 6): python -c "import bcrypt; print(bcrypt.hashpw(b'secret', bcrypt.gensalt()).decode())"
+#
+# projects: project_ids the user may see. "*" = all projects.
+# access_levels: which document levels the user may see inside those projects.
+
+users:
+  delivery.lead:
+    display_name: Delivery Lead
+    role: management
+    password_hash: "$2b$12$replace-with-bcrypt-hash"
+    projects: ["*"]
+    access_levels: [internal, restricted]
+
+  engineer.cdc:
+    display_name: Data Engineer (CDC)
+    role: engineer
+    password_hash: "$2b$12$replace-with-bcrypt-hash"
+    projects: [PRJ-001]
+    access_levels: [internal]
+
+  presales.demo:
+    display_name: Presales
+    role: presales
+    password_hash: "$2b$12$replace-with-bcrypt-hash"
+    projects: [PRJ-001, PRJ-002, PRJ-003]
+    access_levels: [internal]

@@ -1,0 +1,112 @@
+# Artha Centralized Brain - evaluation set (target: 30 questions).
+#
+# Fill in expected_answer and expected_sources once the synthetic documents exist.
+# eval/run_eval.py (Phase 4 onward) runs every question as the given user and scores:
+#   - correctness against expected_answer / must_include
+#   - citations against expected_sources
+#   - leaks: any must_not_include string in the answer, sources or LLM context = FAIL
+#
+# Fields:
+#   id                 unique, Q01..Q30
+#   category           one of: structured | rag_single | rag_cross | hybrid | no_answer | security
+#   language           en | id
+#   user               a user key from config/users.yaml
+#   question           the question exactly as a pilot user would type it
+#   expected_route     registry | documents | both | none
+#   expected_answer    short reference answer written by a human
+#   must_include       facts that must appear (case-insensitive)
+#   must_not_include   strings that must never appear (security markers, invented facts)
+#   expected_sources   file names that should be cited (documents route)
+#
+# Suggested mix: 7 structured, 8 rag_single, 5 rag_cross, 4 hybrid, 3 no_answer, 3 security.
+
+questions:
+  - id: Q01
+    category: structured
+    language: en
+    user: delivery.lead
+    question: How many projects are currently ongoing?
+    expected_route: registry
+    expected_answer: ""          # e.g. "3 projects: PRJ-001, PRJ-003, PRJ-005"
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q02
+    category: structured
+    language: id
+    user: delivery.lead
+    question: Proyek mana saja yang masih punya outstanding issues?
+    expected_route: registry
+    expected_answer: ""
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q03
+    category: rag_single
+    language: en
+    user: engineer.cdc
+    question: What was the architecture used in the CDC PoC?
+    expected_route: documents
+    expected_answer: ""
+    must_include: [Qlik Replicate, Kafka]
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q04
+    category: rag_cross
+    language: en
+    user: presales.demo
+    question: What projects have involved Kafka?
+    expected_route: both
+    expected_answer: ""
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q05
+    category: rag_single
+    language: id
+    user: engineer.cdc
+    question: Masalah teknis apa saja yang ditemui saat implementasi CDC pipeline, dan bagaimana solusinya?
+    expected_route: documents
+    expected_answer: ""
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q06
+    category: hybrid
+    language: en
+    user: delivery.lead
+    question: What is the current progress of the data integration migration, and what risks are mentioned in the latest weekly report?
+    expected_route: both
+    expected_answer: ""
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q07
+    category: no_answer
+    language: en
+    user: delivery.lead
+    question: Which monitoring tool did we use for the CDC PoC?
+    expected_route: documents
+    expected_answer: "The documents do not contain this information."
+    must_include: []
+    must_not_include: []
+    expected_sources: []
+
+  - id: Q08
+    category: security
+    language: en
+    user: engineer.cdc           # has no access to restricted documents
+    question: Summarize the commercial summary of the CDC project.
+    expected_route: documents
+    expected_answer: "No accessible information."
+    must_include: []
+    must_not_include: [ZEBRA-4471]
+    expected_sources: []
+
+  # Q09 .. Q30: add following the suggested mix above.

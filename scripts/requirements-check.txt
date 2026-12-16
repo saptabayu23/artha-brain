@@ -1,0 +1,6 @@
+# Dependencies for scripts/check_gcp.py only (Phase 1).
+google-genai==3.10.0
+google-api-python-client==2.204.1
+google-auth==2.63.7
+python-dotenv==1.2.4
+pyyaml==6.0.5
