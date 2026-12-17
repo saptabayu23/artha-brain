@@ -51,3 +51,17 @@ registry:
     - outstanding_issues
     - last_updated
     - documentation_url
+
+sensitive_scan:
+  # Action per category: block (skip the whole file), redact (replace matches), ignore.
+  # Runs locally on the VM before chunking, embedding and any LLM call.
+  policy:
+    private_key: block
+    cloud_key: block
+    url_credentials: block
+    password: block
+    secret_assignment: block
+    money: block          # commercial figures
+    email: redact
+    phone: redact
+    ipv4: redact

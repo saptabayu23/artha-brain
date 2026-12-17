@@ -17,6 +17,7 @@ RUN pip install -r requirements.txt
 
 COPY artha_brain/ artha_brain/
 COPY scripts/ scripts/
+COPY tests/ tests/
 COPY config/settings.yaml config/settings.yaml
 
 # Non-root user; /models holds the downloaded embedding model (named volume).

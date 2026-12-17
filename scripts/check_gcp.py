@@ -31,7 +31,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets.readonly",
 ]
 FOLDER_MIME = "application/vnd.google-apps.folder"
-PROJECT_FOLDER_RE = re.compile(r"^(PRJ-\d{3})(-[a-z0-9-]+)?$")
+PROJECT_FOLDER_RE = re.compile(r"^(PRJ-\d{3})(-[A-Za-z0-9-]+)?$")
 
 results: list[tuple[str, str, str]] = []
 

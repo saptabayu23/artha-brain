@@ -1,0 +1,10 @@
+# Files a person reviewed and allowed to be indexed despite "block" findings
+# (false positives such as "password: <see vault>" in a runbook).
+# Matches are still replaced with placeholders, e.g. [CREDENTIAL] or [AMOUNT].
+#
+# allow:
+#   - file_id: 1AbCdEfGhIjKlMnOpQrStUvWxYz
+#     name: Runbook.docx
+#     reviewed_by: bayu
+#     reason: "password" only refers to the vault entry name
+allow: []

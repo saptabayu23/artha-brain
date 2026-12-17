@@ -14,8 +14,8 @@ Google Drive pilot folder -> ingestion -> chunking -> embeddings -> pgvector
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Environment preparation | Done except Drive/Sheets check (waiting for pilot documents) |
-| 2 | Knowledge store: pgvector, schema, local embeddings | In progress |
-| 3 | Document ingestion from Google Drive | Not started |
+| 2 | Knowledge store: pgvector, schema, local embeddings | Done (passed on the VM) |
+| 3 | Document ingestion from Google Drive | In progress |
 | 4-6 | RAG, registry, UI, access control | Not started |
 | 7 | Evaluation and demo | Not started |
 
@@ -33,9 +33,10 @@ Google Drive pilot folder -> ingestion -> chunking -> embeddings -> pgvector
 config/       settings.yaml (non-secret), users.example.yaml
 secrets/      gitignored: gcp-sa.json
 db/init/      SQL run on first database start (Phase 2)
-artha_brain/  application package: config.py, db.py, embeddings.py, retrieval/
+artha_brain/  application package: config, db, embeddings, google_auth, ingestion/, retrieval/
 ui/           Streamlit app (Phase 6)
-scripts/      check_server.sh, check_gcp.py, phase2_smoke_test.py, reindex.py (Phase 3)
+scripts/      check_server.sh, check_gcp.py, phase2_smoke_test.py, reindex.py
+tests/        pytest: parsers, chunker, sensitive scan, indexer
 scripts/gcp/  create_vm.sh, vm_bootstrap.sh
 eval/         questions.yaml, run_eval.py
 docs/         synthetic-documents-spec.md
@@ -130,6 +131,66 @@ Expected (abridged):
 
 The access filter is part of the SQL query (`artha_brain/retrieval/vector_search.py`), so a chunk the user may
 not read never reaches Python, let alone the LLM.
+
+## Phase 3: document ingestion
+
+Pilot data: approved documents from project JR (copied, not shared from the original folder) plus
+1-2 synthetic documents in `restricted/` for the access tests.
+
+```text
+Artha Brain Pilot/                 <- DRIVE_FOLDER_ID, shared with artha-brain-app as Viewer
+└── PRJ-001-jr/
+    ├── internal/                  <- copies of the JR documents
+    └── restricted/                <- synthetic test documents with a marker such as ZEBRA-4471
+```
+
+Pipeline per file (`artha_brain/ingestion/`):
+
+1. `drive_client.py` lists the folder recursively (read-only) and derives `project_id` / `access_level` from the path.
+   Google Docs are exported as DOCX so headings and tables survive.
+2. `parsers.py` extracts text: PDF per page, DOCX per heading (tables as `a | b | c` rows), TXT.
+3. `sensitive_scan.py` runs locally, before anything is embedded or sent to an LLM:
+   - **block** (file not indexed, listed for review): private keys, cloud keys, passwords, secrets,
+     credentials in URLs, money amounts (Rp, IDR, USD, juta, miliar ...);
+   - **redact** (replaced before chunking): email `[EMAIL]`, phone `[PHONE]`, IPv4 `[IP]`.
+   Policy is in `config/settings.yaml`; reviewed false positives go in `config/scan_allowlist.yaml`.
+4. `chunker.py` packs paragraphs up to 350 tokens (E5 tokenizer), 50-token overlap, never across a heading/page.
+5. `indexer.py` embeds and replaces the document's chunks in one transaction; unchanged files are not
+   downloaded; deleted or moved-out files are removed; every run is logged in `audit_log`.
+
+Run on the VM:
+
+```bash
+cd /opt/artha-brain && git pull && docker compose up -d --build
+# set DRIVE_FOLDER_ID in .env, then recreate the app so it picks up the change:
+docker compose up -d artha-app
+
+docker compose exec artha-app python scripts/reindex.py --dry-run   # what would happen, writes nothing
+docker compose exec artha-app python scripts/reindex.py             # index
+docker compose exec artha-app python scripts/reindex.py             # Phase 3 gate: must report 0 changes
+```
+
+Tests (no Google access needed; the indexer test uses `artha-db`):
+
+```bash
+docker compose exec artha-app python -m pytest -q tests
+```
+
+### Turn off Vertex AI caching (once)
+
+Gemini on Vertex AI caches inputs and outputs for up to 24 hours by default. For the pilot we turn it off
+([Vertex AI data governance](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/data-governance)).
+Run in Cloud Shell as a project Owner (needs `roles/aiplatform.admin`):
+
+```bash
+PROJECT_ID=artha-centralized-brain-poc
+curl -X PATCH -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+  "https://us-central1-aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/cacheConfig" \
+  -d "{\"name\": \"projects/${PROJECT_ID}/cacheConfig\", \"disableCache\": true}"
+# verify: should show "disableCache": true
+curl -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  "https://us-central1-aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/cacheConfig"
+```
 
 ## Pilot VM on GCP
 
