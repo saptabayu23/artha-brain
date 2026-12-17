@@ -13,8 +13,9 @@ Google Drive pilot folder -> ingestion -> chunking -> embeddings -> pgvector
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Environment preparation | In progress |
-| 2-3 | Knowledge store and document ingestion | Not started |
+| 1 | Environment preparation | Done except Drive/Sheets check (waiting for pilot documents) |
+| 2 | Knowledge store: pgvector, schema, local embeddings | In progress |
+| 3 | Document ingestion from Google Drive | Not started |
 | 4-6 | RAG, registry, UI, access control | Not started |
 | 7 | Evaluation and demo | Not started |
 
@@ -32,9 +33,9 @@ Google Drive pilot folder -> ingestion -> chunking -> embeddings -> pgvector
 config/       settings.yaml (non-secret), users.example.yaml
 secrets/      gitignored: gcp-sa.json
 db/init/      SQL run on first database start (Phase 2)
-artha_brain/  application package (Phase 2 onward)
+artha_brain/  application package: config.py, db.py, embeddings.py, retrieval/
 ui/           Streamlit app (Phase 6)
-scripts/      check_server.sh, check_gcp.py, reindex.py
+scripts/      check_server.sh, check_gcp.py, phase2_smoke_test.py, reindex.py (Phase 3)
 scripts/gcp/  create_vm.sh, vm_bootstrap.sh
 eval/         questions.yaml, run_eval.py
 docs/         synthetic-documents-spec.md
@@ -80,6 +81,55 @@ Expected output (abridged):
 ```
 
 Files marked `!!` in the Drive listing break the folder convention in `docs/synthetic-documents-spec.md`.
+
+## Phase 2: knowledge store
+
+Two containers on network `artha-net`:
+
+| Container | Image | Memory limit | Purpose |
+| --- | --- | --- | --- |
+| `artha-db` | `pgvector/pgvector:0.8.2-pg17` | 1 GB | PostgreSQL 17 + pgvector, port 5432 on localhost only |
+| `artha-app` | built from `Dockerfile` (Python 3.12, CPU-only torch) | 3 GB | embeddings, ingestion, later the UI |
+
+Schema (`db/init/002_schema.sql`, applied automatically on the first start):
+
+- `documents`: one row per Drive file, keyed by `(source, source_id)`, with `project_id`, `access_level`, `content_hash`.
+- `chunks`: text + `vector(384)` embedding + copied `project_id` / `access_level`; HNSW cosine index, ACL index, full-text `tsvector`.
+- `audit_log`: who asked, route, chunk ids sent to the LLM, tokens, latency. No question or answer text, only a SHA-256 hash.
+
+Run on the VM:
+
+```bash
+cd /opt/artha-brain && git pull
+# set a real database password in .env (only once)
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+
+docker compose up -d --build        # first build takes a few minutes
+docker compose ps                   # artha-db should be "healthy", artha-app "running"
+
+# Phase 2 gate. The first run downloads the embedding model (~470 MB) into the artha-models volume.
+docker compose exec artha-app python scripts/phase2_smoke_test.py
+docker stats --no-stream
+```
+
+Expected (abridged):
+
+```text
+-- Database
+  [PASS] pgvector extension: 0.8.2
+  [PASS] schema tables: ok
+-- Embedding model
+  [PASS] intfloat/multilingual-e5-small loaded: ...
+-- Filtered similarity search
+     Q: Bagaimana cara mengatasi latency Qlik Replicate yang tinggi?
+        0.8xx  PRJ-001/internal  CDC Issue Log.docx
+  [PASS] Cross-lingual: ID question, EN document / relevance: ...
+  [PASS] Security: restricted document hidden / access: no forbidden chunks returned
+== Summary: all checks passed; peak RSS ... MB ==
+```
+
+The access filter is part of the SQL query (`artha_brain/retrieval/vector_search.py`), so a chunk the user may
+not read never reaches Python, let alone the LLM.
 
 ## Pilot VM on GCP
 

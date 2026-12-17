@@ -1,0 +1,11 @@
+# Application dependencies (pinned). torch is installed separately from the
+# CPU-only index in the Dockerfile to keep the image small.
+sentence-transformers==6.3.0
+numpy==2.5.5
+psycopg[binary]==3.3.10
+pgvector==0.5.1
+python-dotenv==1.2.4
+pyyaml==6.0.5
+google-genai==3.10.0
+google-api-python-client==2.204.1
+google-auth==2.63.7
